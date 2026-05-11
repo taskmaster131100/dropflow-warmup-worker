@@ -1,0 +1,15 @@
+# Social Warmup Worker — dependências
+# Fixar instagrapi em versão conhecida estável.
+# Para uso em produção: fazer fork em github.com/taskmaster131100/instagrapi
+# e referenciar o commit fixado com:
+#   instagrapi @ git+https://github.com/taskmaster131100/instagrapi@COMMIT_SHA
+
+instagrapi>=2.5.13
+supabase>=2.10.0
+python-dotenv==1.0.1
+cryptography==42.0.5
+requests>=2.31.0
+websockets>=13.0
+pytz>=2024.1
+flask>=3.0.0
+gunicorn>=21.2.0
