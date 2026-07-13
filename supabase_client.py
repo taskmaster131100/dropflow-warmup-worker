@@ -50,7 +50,10 @@ def update_campaign(campaign_id: str, data: dict) -> None:
 
 
 def pause_campaign(campaign_id: str, reason: str = "") -> None:
-    update_campaign(campaign_id, {"status": "paused"})
+    payload: dict = {"status": "paused"}
+    if reason:
+        payload["pause_reason"] = reason
+    update_campaign(campaign_id, payload)
 
 
 # ── Ações diárias ──────────────────────────────────────────────────────────────
@@ -164,6 +167,68 @@ def upsert_daily_summary(campaign_id: str, artist_id: str, success: bool) -> Non
             "limit_used":    1,
             "errors":        0 if success else 1,
         }).execute()
+
+
+# ── Contas de apoio (login por usuário/senha) ──────────────────────────────────
+
+def get_support_account(social_account_id: str) -> dict | None:
+    sb = get_client()
+    res = (
+        sb.table("social_accounts")
+        .select("*")
+        .eq("id", social_account_id)
+        .eq("account_role", "support")
+        .single()
+        .execute()
+    )
+    return res.data
+
+
+def update_support_account(social_account_id: str, data: dict) -> None:
+    sb = get_client()
+    data["updated_at"] = datetime.now(timezone.utc).isoformat()
+    sb.table("social_accounts").update(data).eq("id", social_account_id).execute()
+
+
+# ── DM Outreach ───────────────────────────────────────────────────────────────
+
+def count_today_dms(campaign_id: str) -> int:
+    sb    = get_client()
+    today = date.today().isoformat()
+    res = (
+        sb.table("social_warmup_actions")
+        .select("id", count="exact")
+        .eq("campaign_id", campaign_id)
+        .eq("action_type", "send_dm")
+        .gte("executed_at", f"{today}T00:00:00+00:00")
+        .execute()
+    )
+    return res.count or 0
+
+
+def log_dm(
+    campaign_id: str,
+    target_username: str,
+    message: str,
+    success: bool,
+    error: str | None = None,
+    artist_id: str | None = None,
+    tenant_id: str | None = None,
+) -> None:
+    sb = get_client()
+    row: dict[str, Any] = {
+        "campaign_id":     campaign_id,
+        "action_type":     "send_dm",
+        "target_username": target_username,
+        "success":         success,
+        "error_message":   error,
+        "executed_at":     datetime.now(timezone.utc).isoformat(),
+    }
+    if artist_id:
+        row["artist_id"] = artist_id
+    if tenant_id:
+        row["tenant_id"] = tenant_id
+    sb.table("social_warmup_actions").insert(row).execute()
 
 
 # ── Notificações Telegram ──────────────────────────────────────────────────────
